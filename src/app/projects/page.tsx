@@ -11,6 +11,11 @@ import {
 } from "@/lib/format";
 import { PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/project-types";
 import { searchProjects } from "@/lib/projects";
+import {
+  parseFilters,
+  toQueryString,
+  type SearchParams,
+} from "@/lib/search-params";
 
 export const metadata: Metadata = { title: "Projects | Kanopy Projects" };
 
@@ -22,18 +27,14 @@ const muted = "text-zinc-600 dark:text-zinc-400";
 export default async function ProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: SearchParams;
 }) {
   const { email } = await requireTeamMember();
 
-  const params = await searchParams;
-  const query = typeof params.q === "string" ? params.q.trim() : "";
-  // Unknown filter values in the URL are ignored.
-  const type = PROJECT_TYPES.find((value) => value === params.type);
-  const status = PROJECT_STATUSES.find((value) => value === params.status);
-  const hasFilters = Boolean(query || type || status);
-
-  const projects = await searchProjects({ query, type, status });
+  const filters = await parseFilters(searchParams);
+  const { query, type, status } = filters;
+  const queryString = toQueryString(filters);
+  const projects = await searchProjects(filters);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
@@ -66,7 +67,7 @@ export default async function ProjectsPage({
       <main>
         {/* The key resets the fields when the URL changes, e.g. Back or Clear. */}
         <Form
-          key={`${query}|${type}|${status}`}
+          key={queryString}
           action="/projects"
           role="search"
           className="mt-8 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_11rem_11rem_auto]"
@@ -124,7 +125,7 @@ export default async function ProjectsPage({
             {projects.length} {projects.length === 1 ? "project" : "projects"}{" "}
             found
           </p>
-          {hasFilters && (
+          {queryString && (
             <Link
               href="/projects"
               className={`font-medium underline underline-offset-4 ${focusRing}`}
@@ -146,7 +147,14 @@ export default async function ProjectsPage({
             {projects.map((project) => (
               <li key={project.id} className="p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <h2 className="text-lg font-semibold">{project.title}</h2>
+                  <h2 className="text-lg font-semibold">
+                    <Link
+                      href={`/projects/${project.id}${queryString}`}
+                      className={`underline-offset-4 hover:underline ${focusRing}`}
+                    >
+                      {project.title}
+                    </Link>
+                  </h2>
                   <p className="text-sm font-medium">
                     {TYPE_LABELS[project.type]} ·{" "}
                     {STATUS_LABELS[project.status]}
